@@ -1,0 +1,1507 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestão Comercial</title>
+    <link rel="manifest" href="./manifest.json">
+
+    <!-- Cores do tema (Suporte a Claro e Escuro) para evitar avisos em linters modernos -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#4f46e5">
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#3730a3">
+    <!-- Tags específicas para garantir o funcionamento do PWA no iOS (Apple) -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="./icon-192x192.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            /* cinza claro suave */
+        }
+
+        .fade-in {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Estilização de Scrollbar para o Modal */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+            border-radius: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #c7c7cc; 
+            border-radius: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #a1a1aa; 
+        }
+    </style>
+</head>
+
+<body class="text-gray-800">
+
+    <header class="bg-white shadow-sm p-4 sticky top-0 z-10">
+        <div class="max-w-5xl mx-auto flex justify-between items-center relative">
+            <h1 class="text-2xl font-bold text-indigo-600 flex items-center gap-2">
+                <i class="fa-solid fa-store" aria-hidden="true"></i> Meu Comércio
+            </h1>
+            <nav id="menu-principal"
+                class="hidden md:flex gap-4 absolute md:static top-12 left-0 w-full md:w-auto bg-white p-4 md:p-0 shadow-xl md:shadow-none flex-col md:flex-row border border-gray-100 md:border-none rounded-lg md:rounded-none z-50">
+                <button onclick="showSection('dashboard')"
+                    class="text-gray-600 hover:text-indigo-600 font-medium transition-colors">Dashboard</button>
+                <button onclick="showSection('produtos')"
+                    class="text-gray-600 hover:text-indigo-600 font-medium transition-colors">Produtos</button>
+                <button onclick="showSection('vendas')"
+                    class="text-gray-600 hover:text-indigo-600 font-medium transition-colors">Vendas</button>
+                <button onclick="showSection('configuracoes')"
+                    class="text-gray-600 hover:text-indigo-600 font-medium transition-colors">Configurações</button>
+            </nav>
+            <button type="button" id="btn-menu-mobile"
+                class="md:hidden text-gray-600 focus:outline-none hover:text-indigo-600 transition-colors"
+                aria-label="Abrir menu" title="Abrir menu">
+                <i class="fa-solid fa-bars text-xl" aria-hidden="true"></i>
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto p-4 mt-6">
+
+        <!-- Seção: Produtos (Ativa por padrão) -->
+        <section id="produtos" class="fade-in">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
+                <h2 class="text-2xl font-semibold text-gray-700">Gerenciar Produtos</h2>
+                <div class="flex w-full sm:w-auto gap-2">
+                    <div class="relative flex-1 sm:w-64">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
+                            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                        </span>
+                        <input type="text" id="pesquisa-produto" placeholder="Buscar produto..."
+                            class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow">
+                    </div>
+                    <button id="btn-novo-produto" aria-haspopup="dialog" aria-controls="modal-cadastro"
+                        class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg shadow-md transition-colors flex items-center gap-2 whitespace-nowrap">
+                        <i class="fa-solid fa-plus" aria-hidden="true"></i> <span class="hidden sm:inline">Novo</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Container de Alertas de Pagamento -->
+            <div id="alertas-pagamento" class="mb-6 hidden flex flex-col gap-3"></div>
+
+            <!-- Filtros Rápidos -->
+            <div class="flex gap-2 mb-4 overflow-x-auto pb-1">
+                <button id="btn-filtro-todos" onclick="setFiltroProdutos('todos')"
+                    class="px-4 py-1.5 rounded-full text-sm font-medium bg-indigo-100 text-indigo-700 transition-colors whitespace-nowrap border border-indigo-200">Todos</button>
+                <button id="btn-filtro-falta" onclick="setFiltroProdutos('falta')"
+                    class="px-4 py-1.5 rounded-full text-sm font-medium bg-white text-gray-600 hover:bg-gray-50 border border-gray-200 transition-colors whitespace-nowrap">Em
+                    Falta</button>
+                <button id="btn-filtro-pagar" onclick="setFiltroProdutos('pagar')"
+                    class="px-4 py-1.5 rounded-full text-sm font-medium bg-white text-gray-600 hover:bg-gray-50 border border-gray-200 transition-colors whitespace-nowrap">A
+                    Pagar</button>
+            </div>
+
+            <!-- Container da Grade de Produtos -->
+            <div id="grade-produtos" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                <!-- Os produtos serão injetados aqui via JavaScript -->
+            </div>
+            <!-- Mensagem quando não houver produtos -->
+            <div id="empty-state"
+                class="hidden p-8 text-center text-gray-500 bg-white rounded-xl shadow-sm border border-gray-100 mt-4">
+                <i class="fa-solid fa-box-open text-4xl mb-3 text-gray-300" aria-hidden="true"></i>
+                <p>Nenhum produto cadastrado ainda.</p>
+                <button type="button" id="btn-empty-novo-produto" class="text-indigo-600 hover:underline mt-2">Cadastre
+                    seu primeiro produto</button>
+            </div>
+        </section>
+
+        <section id="dashboard" class="hidden fade-in">
+            <h2 class="text-2xl font-semibold text-gray-700 mb-6">Visão Geral</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+                <!-- Cards de Resumo -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4">
+                    <div class="p-3 bg-blue-100 text-blue-600 rounded-lg">
+                        <i class="fa-solid fa-boxes-stacked text-xl" aria-hidden="true"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500">Produtos</p>
+                        <p class="text-2xl font-bold text-gray-800" id="total-produtos-dash">0</p>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4">
+                    <div class="p-3 bg-green-100 text-green-600 rounded-lg">
+                        <i class="fa-solid fa-chart-line text-xl" aria-hidden="true"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500">Faturamento</p>
+                        <p class="text-2xl font-bold text-gray-800" id="total-vendas-dash">R$ 0,00</p>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4">
+                    <div class="p-3 bg-red-100 text-red-600 rounded-lg">
+                        <i class="fa-solid fa-triangle-exclamation text-xl" aria-hidden="true"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500">Esgotados</p>
+                        <p class="text-2xl font-bold text-gray-800" id="total-esgotados-dash">0</p>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4">
+                    <div class="p-3 bg-orange-100 text-orange-600 rounded-lg">
+                        <i class="fa-solid fa-file-invoice-dollar text-xl" aria-hidden="true"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500">A Pagar</p>
+                        <p class="text-2xl font-bold text-gray-800" id="total-apagar-dash">0</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-2 bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                    <h3 class="text-lg font-semibold text-gray-700 mb-4">Vendas Diárias</h3>
+                    <div class="relative h-64 w-full">
+                        <canvas id="graficoVendas"></canvas>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex flex-col">
+                    <h3 class="text-lg font-semibold text-gray-700 mb-4">Atenção Necessária</h3>
+                    <div id="dash-alertas" class="flex flex-col gap-3 overflow-y-auto pr-2 max-h-[16rem]">
+                        <!-- Alertas injetados via JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="vendas" class="hidden fade-in">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-semibold text-gray-700">Registrar Venda</h2>
+                <div class="flex gap-2">
+                    <button onclick="limparHistoricoVendas()"
+                        class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg shadow-md transition-colors flex items-center gap-2 text-sm"
+                        title="Limpar Histórico">
+                        <i class="fa-solid fa-trash-can" aria-hidden="true"></i> <span
+                            class="hidden sm:inline">Limpar</span>
+                    </button>
+                    <button onclick="exportarVendasCSV()"
+                        class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg shadow-md transition-colors flex items-center gap-2 text-sm">
+                        <i class="fa-solid fa-file-excel" aria-hidden="true"></i> <span
+                            class="hidden sm:inline">Exportar (Excel)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Configuração da Venda Atual (Cliente e Fiado) -->
+            <div
+                class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 mb-6 flex flex-col sm:flex-row gap-4 sm:items-end">
+                <div class="w-full sm:flex-1">
+                    <label for="cliente-venda" class="block text-sm font-medium text-gray-700 mb-1">Nome do Cliente
+                        (Opcional)</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
+                            <i class="fa-solid fa-user" aria-hidden="true"></i>
+                        </span>
+                        <input type="text" id="cliente-venda" placeholder="Ex: Maria"
+                            class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow">
+                    </div>
+                </div>
+                <div class="w-full sm:w-auto pb-2">
+                    <label class="flex items-center gap-2 text-sm font-medium text-gray-700 cursor-pointer">
+                        <input type="checkbox" id="fiado-venda"
+                            class="w-5 h-5 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500 cursor-pointer">
+                        Venda Fiada (A Receber)
+                    </label>
+                </div>
+            </div>
+
+            <!-- Grade PDV (Ponto de Venda) -->
+            <div class="mb-4">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-3 gap-4">
+                    <p class="text-sm text-gray-500"><i class="fa-solid fa-cart-shopping" aria-hidden="true"></i>
+                        Selecione a quantidade e clique em Vender.</p>
+                    <div class="relative w-full sm:w-64">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
+                            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                        </span>
+                        <input type="text" id="pesquisa-venda" placeholder="Buscar para vender..."
+                            class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow">
+                    </div>
+                </div>
+                <div id="grade-produtos-venda"
+                    class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 mb-6">
+                    <!-- Cards de produtos serão injetados aqui -->
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                <div
+                    class="p-4 border-b border-gray-100 flex flex-col sm:flex-row justify-between items-center gap-4 bg-gray-50">
+                    <h3 class="text-lg font-semibold text-gray-700">Histórico de Vendas</h3>
+                    <div class="flex gap-2">
+                        <button id="btn-filtro-vendas-todas" onclick="setFiltroVendas('todas')"
+                            class="px-4 py-1.5 rounded-full text-sm font-medium bg-indigo-100 text-indigo-700 transition-colors border border-indigo-200">Todas</button>
+                        <button id="btn-filtro-vendas-receber" onclick="setFiltroVendas('receber')"
+                            class="px-4 py-1.5 rounded-full text-sm font-medium bg-white text-gray-600 hover:bg-gray-50 border border-gray-200 transition-colors whitespace-nowrap">A
+                            Receber (Fiado)</button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr
+                                class="bg-gray-50 border-b border-gray-200 text-gray-500 text-sm uppercase tracking-wider">
+                                <th class="p-4 font-medium">Data / Cliente</th>
+                                <th class="p-4 font-medium">Produto</th>
+                                <th class="p-4 font-medium text-center">Qtd</th>
+                                <th class="p-4 font-medium text-right">Total (R$)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lista-vendas" class="divide-y divide-gray-100">
+                            <!-- As vendas serão injetadas aqui -->
+                        </tbody>
+                    </table>
+                </div>
+                <div id="empty-vendas" class="hidden p-8 text-center text-gray-500">
+                    <i class="fa-solid fa-receipt text-4xl mb-3 text-gray-300" aria-hidden="true"></i>
+                    <p>Nenhuma venda registrada ainda.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="configuracoes" class="hidden fade-in">
+            <h2 class="text-2xl font-semibold text-gray-700 mb-6">Configurações do Sistema</h2>
+
+            <div id="card-instalacao" class="bg-white p-6 rounded-xl shadow-sm border border-indigo-100 mb-6 hidden">
+                <h3 class="text-lg font-semibold text-indigo-700 mb-2 flex items-center gap-2">
+                    <i class="fa-solid fa-mobile-screen" aria-hidden="true"></i> Instalar Aplicativo
+                </h3>
+                <p class="text-gray-500 text-sm mb-4">Instale este sistema no seu dispositivo para acesso rápido na tela inicial e melhor experiência offline.</p>
+                
+                <button id="btn-instalar-app" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg shadow-md transition-colors flex items-center justify-center gap-2 font-medium">
+                    <i class="fa-solid fa-download" aria-hidden="true"></i> Instalar Agora
+                </button>
+            </div>
+
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 mb-6">
+                <h3 class="text-lg font-semibold text-gray-700 mb-2 flex items-center gap-2">
+                    <i class="fa-solid fa-database text-indigo-600" aria-hidden="true"></i> Backup e Restauração de
+                    Dados
+                </h3>
+                <p class="text-gray-500 text-sm mb-4">Salve um arquivo no seu dispositivo contendo todos os produtos e
+                    vendas atuais. Você pode usar este arquivo para restaurar os dados futuramente ou em outro aparelho.
+                </p>
+
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <button onclick="fazerBackup()"
+                        class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg shadow-md transition-colors flex items-center justify-center gap-2 font-medium">
+                        <i class="fa-solid fa-download" aria-hidden="true"></i> Fazer Backup (Salvar)
+                    </button>
+                    <button onclick="restaurarBackup()"
+                        class="bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 px-4 py-2 rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2 font-medium">
+                        <i class="fa-solid fa-upload" aria-hidden="true"></i> Restaurar Backup
+                    </button>
+                    <input type="file" id="file-restore" accept=".json" class="hidden">
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Container para Notificações Flutuantes (Toasts) -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Modal do Scanner de Código de Barras -->
+    <div id="modal-scanner" role="dialog" aria-modal="true"
+        class="fixed inset-0 bg-black bg-opacity-80 z-50 hidden flex justify-center items-center px-4">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden fade-in flex flex-col">
+            <div class="p-4 border-b border-gray-100 flex justify-between items-center">
+                <h3 class="text-lg font-bold text-gray-800"><i class="fa-solid fa-barcode" aria-hidden="true"></i>
+                    Escanear Produto</h3>
+                <button type="button" onclick="fecharScanner()"
+                    class="text-gray-400 hover:text-red-500 transition-colors">
+                    <i class="fa-solid fa-xmark text-xl" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div class="p-4 flex-1">
+                <div id="reader" width="100%"></div>
+            </div>
+            <div class="p-4 bg-gray-50 text-center text-sm text-gray-600">
+                Permita o acesso à câmera e aponte para o código de barras.
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-cadastro" role="dialog" aria-modal="true" aria-labelledby="modal-title"
+        class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex justify-center items-center backdrop-blur-sm px-4">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg flex flex-col max-h-[90vh] overflow-hidden fade-in">
+            <div class="p-5 border-b border-gray-100 flex justify-between items-center shrink-0">
+                <h3 id="modal-title" class="text-xl font-bold text-gray-800">Cadastrar Produto</h3>
+                <button type="button" id="btn-fechar-modal" aria-label="Fechar"
+                    class="text-gray-400 hover:text-red-500 transition-colors">
+                    <i class="fa-solid fa-xmark text-xl" aria-hidden="true"></i>
+                </button>
+            </div>
+
+            <form id="form-produto" class="flex flex-col overflow-hidden">
+                <div class="p-5 overflow-y-auto flex-1 custom-scrollbar">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+                    <div class="sm:col-span-2">
+                        <label for="nome" class="block text-sm font-medium text-gray-700 mb-1">Nome do Produto *</label>
+                        <input type="text" id="nome" required
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow"
+                            placeholder="Ex: Camiseta Básica">
+                    </div>
+
+                    <div>
+                        <label for="tipo" class="block text-sm font-medium text-gray-700 mb-1">Categoria/Tipo</label>
+                        <input type="text" id="tipo"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow"
+                            placeholder="Ex: Vestuário">
+                    </div>
+
+                    <div>
+                        <label for="tamanho"
+                            class="block text-sm font-medium text-gray-700 mb-1">Tamanho/Unidade</label>
+                        <input type="text" id="tamanho"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow"
+                            placeholder="Ex: M, P, Kg">
+                    </div>
+
+                    <div>
+                        <label for="estoque" class="block text-sm font-medium text-gray-700 mb-1">Estoque
+                            Inicial</label>
+                        <input type="number" id="estoque" required min="0" step="1"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow"
+                            placeholder="0">
+                    </div>
+
+                    <div>
+                        <label for="data-compra" class="block text-sm font-medium text-gray-700 mb-1">Data da Compra
+                            *</label>
+                        <input type="date" id="data-compra" required
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow">
+                    </div>
+
+                    <div>
+                        <label for="forma-pagamento" class="block text-sm font-medium text-gray-700 mb-1">Forma de
+                            Pagto. *</label>
+                        <select id="forma-pagamento" required
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow bg-white">
+                            <option value="vista">À Vista</option>
+                            <option value="prazo">A Prazo</option>
+                        </select>
+                    </div>
+
+                    <div id="div-vencimento" class="hidden">
+                        <label for="data-vencimento" class="block text-sm font-medium text-gray-700 mb-1">Vencimento (A
+                            Prazo) *</label>
+                        <input type="date" id="data-vencimento"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow">
+                    </div>
+
+                    <div id="div-status-pago" class="hidden">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Status do Pagto.</label>
+                        <div class="flex items-center h-10">
+                            <label class="flex items-center gap-2 text-sm font-medium text-gray-700 cursor-pointer">
+                                <input type="checkbox" id="status-pago"
+                                    class="w-5 h-5 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500 cursor-pointer">
+                                Marcar como Pago
+                            </label>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="valor-compra" class="block text-sm font-medium text-gray-700 mb-1">Custo (R$)
+                            *</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500">R$</span>
+                            <input type="number" id="valor-compra" required min="0" step="0.01"
+                                class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow"
+                                placeholder="0.00">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="valor-venda" class="block text-sm font-medium text-gray-700 mb-1">Venda (R$)
+                            *</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500">R$</span>
+                            <input type="number" id="valor-venda" required min="0" step="0.01"
+                                class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow"
+                                placeholder="0.00">
+                        </div>
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label for="observacao" class="block text-sm font-medium text-gray-700 mb-1">Observações /
+                            Lembretes</label>
+                        <textarea id="observacao" rows="2"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow"
+                            placeholder="Ex: Anote fornecedores, prazos, contatos ou informações adicionais..."></textarea>
+                    </div>
+                </div>
+
+                <div
+                    class="bg-indigo-50 p-4 rounded-lg flex justify-between items-center mb-6 border border-indigo-100">
+                    <div>
+                        <p class="text-sm text-indigo-800 font-medium">Margem de Lucro Bruto</p>
+                        <p class="text-xs text-indigo-600">Projeção baseada nos valores</p>
+                    </div>
+                    <div class="text-right">
+                        <span id="lucro-porcentagem" class="text-xl font-bold text-indigo-700">0%</span>
+                        <br>
+                        <span id="lucro-reais" class="text-sm font-medium text-indigo-600">+ R$ 0,00</span>
+                    </div>
+                </div>
+
+                </div>
+                <div class="p-5 border-t border-gray-100 flex justify-end gap-3 shrink-0 bg-gray-50">
+                    <button type="button" id="btn-cancelar-modal"
+                        class="px-4 py-2 text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg font-medium transition-colors">Cancelar</button>
+                    <button type="submit"
+                        class="px-4 py-2 text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-md font-medium transition-colors">Salvar
+                        Produto</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Inicialização de estado e armazenamento local
+        let produtos = JSON.parse(localStorage.getItem('pwa_produtos')) || [];
+        let vendas = JSON.parse(localStorage.getItem('pwa_vendas')) || [];
+        let graficoVendasInstance = null;
+        let filtroAtualProduto = 'todos';
+        let filtroAtualVendas = 'todas';
+
+        // Referências DOM
+        const formProduto = document.getElementById('form-produto');
+        const listaProdutosEl = document.getElementById('grade-produtos');
+        const emptyStateEl = document.getElementById('empty-state');
+        const inputCompra = document.getElementById('valor-compra');
+        const inputVenda = document.getElementById('valor-venda');
+        const lucroPorcentagemEl = document.getElementById('lucro-porcentagem');
+        const lucroReaisEl = document.getElementById('lucro-reais');
+        const inputPesquisa = document.getElementById('pesquisa-produto');
+        const formaPagamentoSelect = document.getElementById('forma-pagamento');
+        const divVencimento = document.getElementById('div-vencimento');
+        const dataVencimentoInput = document.getElementById('data-vencimento');
+        const gradeVendasEl = document.getElementById('grade-produtos-venda');
+        const listaVendasEl = document.getElementById('lista-vendas');
+        const emptyVendasEl = document.getElementById('empty-vendas');
+        const inputPesquisaVenda = document.getElementById('pesquisa-venda');
+        const inputClienteVenda = document.getElementById('cliente-venda');
+        const checkboxFiadoVenda = document.getElementById('fiado-venda');
+
+        // Event Listeners
+        document.getElementById('btn-menu-mobile').addEventListener('click', () => document.getElementById('menu-principal').classList.toggle('hidden'));
+        document.getElementById('btn-novo-produto').addEventListener('click', () => toggleModal('modal-cadastro'));
+        document.getElementById('btn-empty-novo-produto').addEventListener('click', () => toggleModal('modal-cadastro'));
+        document.getElementById('btn-fechar-modal').addEventListener('click', () => toggleModal('modal-cadastro'));
+        document.getElementById('btn-cancelar-modal').addEventListener('click', () => toggleModal('modal-cadastro'));
+
+        // Formatação de moeda BRL
+        const formatBRL = (valor) => {
+            return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor);
+        };
+
+        // Função para evitar XSS ao renderizar HTML com dados do usuário
+        const escapeHTML = (str) => {
+            if (str == null || str === '') return '';
+            return str.toString().replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                "'": '&#39;',
+                '"': '&quot;'
+            }[tag]));
+        };
+
+        // Sistema de Notificações (Toast)
+        window.mostrarToast = function (mensagem, tipo = 'sucesso') {
+            const toastContainer = document.getElementById('toast-container');
+            if (!toastContainer) return;
+
+            const toast = document.createElement('div');
+            const corBg = tipo === 'sucesso' ? 'bg-green-600' : (tipo === 'erro' ? 'bg-red-600' : 'bg-blue-600');
+            const icone = tipo === 'sucesso' ? 'fa-check-circle' : (tipo === 'erro' ? 'fa-triangle-exclamation' : 'fa-circle-info');
+
+            toast.className = `px-4 py-3 rounded-lg shadow-lg text-white text-sm font-medium flex items-center gap-2 transform transition-all duration-300 translate-y-10 opacity-0 ${corBg}`;
+            toast.innerHTML = `<i class="fa-solid ${icone}"></i> ${mensagem}`;
+
+            toastContainer.appendChild(toast);
+            setTimeout(() => toast.classList.remove('translate-y-10', 'opacity-0'), 10); // Anima entrada
+            setTimeout(() => { toast.classList.add('translate-y-10', 'opacity-0'); setTimeout(() => toast.remove(), 300); }, 3000); // Anima saída
+        };
+
+        // Controla exibição do campo de vencimento
+        formaPagamentoSelect.addEventListener('change', (e) => {
+            if (e.target.value === 'prazo') {
+                divVencimento.classList.remove('hidden');
+                dataVencimentoInput.required = true;
+                document.getElementById('div-status-pago').classList.remove('hidden');
+            } else {
+                divVencimento.classList.add('hidden');
+                dataVencimentoInput.required = false;
+                dataVencimentoInput.value = '';
+                document.getElementById('div-status-pago').classList.add('hidden');
+                document.getElementById('status-pago').checked = false;
+            }
+        });
+
+        function showSection(sectionId) {
+            // Esconde todas
+            document.getElementById('produtos').classList.add('hidden');
+            document.getElementById('dashboard').classList.add('hidden');
+            document.getElementById('vendas').classList.add('hidden');
+            const configSec = document.getElementById('configuracoes');
+            if (configSec) configSec.classList.add('hidden');
+            // Mostra a solicitada
+            document.getElementById(sectionId).classList.remove('hidden');
+
+            // Auto-ocultar o menu no mobile após clicar em uma aba
+            const menu = document.getElementById('menu-principal');
+            if (window.innerWidth < 768 && menu) {
+                menu.classList.add('hidden');
+            }
+
+            if (sectionId === 'dashboard') atualizarDashboard();
+            if (sectionId === 'vendas') {
+                if (inputPesquisaVenda) inputPesquisaVenda.value = '';
+                renderizarGradeVendas();
+            }
+        }
+
+        function toggleModal(modalId) {
+            const modal = document.getElementById(modalId);
+            if (modal.classList.contains('hidden')) {
+                modal.classList.remove('hidden');
+                // Reseta form ao abrir novo
+                if (modalId === 'modal-cadastro' && !formProduto.dataset.editandoId) {
+                    formProduto.reset();
+                    formaPagamentoSelect.dispatchEvent(new Event('change'));
+                    document.getElementById('data-compra').value = new Date().toISOString().split('T')[0];
+                    calcularLucroPrevisto();
+                }
+            } else {
+                modal.classList.add('hidden');
+                delete formProduto.dataset.editandoId; // limpa estado de edição ao fechar
+            }
+        }
+
+        function calcularLucroPrevisto() {
+            const compra = parseFloat(inputCompra.value) || 0;
+            const venda = parseFloat(inputVenda.value) || 0;
+
+            if (compra > 0 && venda > 0) {
+                const lucroReal = venda - compra;
+                const porcentagem = compra > 0 ? ((venda - compra) / compra) * 100 : 100;
+
+                lucroPorcentagemEl.textContent = `${porcentagem.toFixed(1)}%`;
+                lucroReaisEl.textContent = (lucroReal >= 0 ? '+ ' : '- ') + formatBRL(Math.abs(lucroReal));
+
+                // Mudar cor se der prejuízo
+                if (lucroReal < 0) {
+                    lucroPorcentagemEl.classList.replace('text-indigo-700', 'text-red-600');
+                    lucroReaisEl.classList.replace('text-indigo-600', 'text-red-500');
+                } else {
+                    lucroPorcentagemEl.classList.replace('text-red-600', 'text-indigo-700');
+                    lucroReaisEl.classList.replace('text-red-500', 'text-indigo-600');
+                }
+            } else {
+                lucroPorcentagemEl.textContent = '0%';
+                lucroReaisEl.textContent = '+ R$ 0,00';
+            }
+        }
+
+        // Adiciona listeners para cálculo em tempo real
+        inputCompra.addEventListener('input', calcularLucroPrevisto);
+        inputVenda.addEventListener('input', calcularLucroPrevisto);
+
+        formProduto.addEventListener('submit', function (e) {
+            e.preventDefault();
+
+            const novoProduto = {
+                id: formProduto.dataset.editandoId || Date.now().toString(), // Gera ID único
+                nome: document.getElementById('nome').value,
+                tipo: document.getElementById('tipo').value || 'N/A',
+                tamanho: document.getElementById('tamanho').value || '-',
+                estoque: parseInt(document.getElementById('estoque').value, 10) || 0,
+                dataCompra: document.getElementById('data-compra').value,
+                formaPagamento: document.getElementById('forma-pagamento').value,
+                dataVencimento: document.getElementById('data-vencimento').value,
+                valorCompra: parseFloat(document.getElementById('valor-compra').value),
+                valorVenda: parseFloat(document.getElementById('valor-venda').value),
+                pago: document.getElementById('status-pago').checked,
+                observacao: document.getElementById('observacao').value,
+                codigoBarras: document.getElementById('codigo-barras').value
+            };
+
+            if (formProduto.dataset.editandoId) {
+                // Atualiza existente
+                const index = produtos.findIndex(p => p.id === novoProduto.id);
+                if (index > -1) {
+                    produtos[index] = novoProduto;
+                }
+            } else {
+                // Adiciona novo
+                produtos.push(novoProduto);
+            }
+
+            salvarProdutos();
+            mostrarToast('Produto salvo com sucesso!');
+            renderizarTabela();
+            toggleModal('modal-cadastro');
+        });
+
+        function salvarProdutos() {
+            localStorage.setItem('pwa_produtos', JSON.stringify(produtos));
+            atualizarDashboard();
+        }
+
+        window.setFiltroProdutos = function (tipo) {
+            filtroAtualProduto = tipo;
+
+            const btnAtivo = "px-4 py-1.5 rounded-full text-sm font-medium bg-indigo-100 text-indigo-700 transition-colors whitespace-nowrap border border-indigo-200";
+            const btnInativo = "px-4 py-1.5 rounded-full text-sm font-medium bg-white text-gray-600 hover:bg-gray-50 border border-gray-200 transition-colors whitespace-nowrap";
+
+            document.getElementById('btn-filtro-todos').className = tipo === 'todos' ? btnAtivo : btnInativo;
+            document.getElementById('btn-filtro-falta').className = tipo === 'falta' ? btnAtivo : btnInativo;
+            document.getElementById('btn-filtro-pagar').className = tipo === 'pagar' ? btnAtivo : btnInativo;
+
+            renderizarTabela(inputPesquisa.value);
+        };
+
+        inputPesquisa.addEventListener('input', (e) => {
+            renderizarTabela(e.target.value);
+        });
+
+        function renderizarTabela(filtro = '') {
+            listaProdutosEl.innerHTML = '';
+
+            const alertasContainer = document.getElementById('alertas-pagamento');
+            if (alertasContainer) alertasContainer.innerHTML = '';
+            let temAlerta = false;
+            const hoje = new Date();
+            hoje.setHours(0, 0, 0, 0);
+
+            // Verifica alertas de pagamento para os produtos
+            produtos.forEach(p => {
+                if (p.formaPagamento === 'prazo' && p.dataVencimento && !p.pago) {
+                    const venc = new Date(p.dataVencimento + 'T00:00:00');
+                    const diffDias = Math.floor((venc - hoje) / (1000 * 60 * 60 * 24));
+
+                    if (diffDias <= 3) {
+                        temAlerta = true;
+                        const isAtrasado = diffDias < 0;
+                        const div = document.createElement('div');
+                        div.className = `p-4 rounded-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border shadow-sm ${isAtrasado ? 'bg-red-50 border-red-200 text-red-700' : 'bg-orange-50 border-orange-200 text-orange-700'}`;
+                        div.innerHTML = `
+                            <div class="flex items-center gap-3">
+                                <i class="fa-solid ${isAtrasado ? 'fa-circle-exclamation' : 'fa-triangle-exclamation'} text-2xl" aria-hidden="true"></i>
+                                <div>
+                                    <p class="font-bold">Atenção: Pagamento ${isAtrasado ? 'Atrasado' : 'Próximo'}</p>
+                                    <p class="text-sm">O produto <strong>${escapeHTML(p.nome)}</strong> (Custo: ${formatBRL(p.valorCompra)}) tem pagamento com vencimento em <strong>${p.dataVencimento.split('-').reverse().join('/')}</strong>.</p>
+                                </div>
+                            </div>
+                            <button onclick="marcarComoPago('${p.id}')" class="w-full sm:w-auto shrink-0 bg-white border ${isAtrasado ? 'border-red-200 text-red-700 hover:bg-red-50' : 'border-orange-200 text-orange-700 hover:bg-orange-50'} px-4 py-2 rounded-lg text-sm font-bold transition-colors flex items-center justify-center gap-2 shadow-sm">
+                                <i class="fa-solid fa-check" aria-hidden="true"></i> Pago
+                            </button>
+                        `;
+                        if (alertasContainer) alertasContainer.appendChild(div);
+                    }
+                }
+            });
+            if (alertasContainer) {
+                if (temAlerta && filtro === '') alertasContainer.classList.remove('hidden');
+                else alertasContainer.classList.add('hidden');
+            }
+
+            const termo = filtro.toLowerCase();
+            const produtosFiltrados = produtos.filter(p => {
+                const matchBusca = p.nome.toLowerCase().includes(termo) || p.tipo.toLowerCase().includes(termo) || (p.codigoBarras && p.codigoBarras.includes(termo));
+                let matchStatus = true;
+                if (filtroAtualProduto === 'falta') matchStatus = p.estoque <= 0;
+                if (filtroAtualProduto === 'pagar') matchStatus = p.formaPagamento === 'prazo' && !p.pago;
+                return matchBusca && matchStatus;
+            });
+
+            // Ordenar: 1º Esgotados (<=0), 2º Estoque Baixo (<=5), 3º Restante (Ordem Alfabética)
+            produtosFiltrados.sort((a, b) => {
+                const getPrioridade = (estoque) => {
+                    if (estoque <= 0) return 0;
+                    if (estoque <= 5) return 1;
+                    return 2;
+                };
+                const prioridadeA = getPrioridade(a.estoque);
+                const prioridadeB = getPrioridade(b.estoque);
+
+                if (prioridadeA !== prioridadeB) return prioridadeA - prioridadeB;
+                return a.nome.localeCompare(b.nome);
+            });
+
+            if (produtosFiltrados.length === 0) {
+                emptyStateEl.classList.remove('hidden');
+                listaProdutosEl.classList.add('hidden');
+
+                if (produtos.length > 0) {
+                    emptyStateEl.querySelector('p').textContent = 'Nenhum produto encontrado para o filtro atual.';
+                    emptyStateEl.querySelector('button').classList.add('hidden');
+                } else {
+                    emptyStateEl.querySelector('p').textContent = 'Nenhum produto cadastrado ainda.';
+                    emptyStateEl.querySelector('button').classList.remove('hidden');
+                }
+            } else {
+                emptyStateEl.classList.add('hidden');
+                listaProdutosEl.classList.remove('hidden');
+
+                produtosFiltrados.forEach(produto => {
+                    const lucroReal = produto.valorVenda - produto.valorCompra;
+                    const lucroPorcento = produto.valorCompra > 0 ? ((produto.valorVenda - produto.valorCompra) / produto.valorCompra) * 100 : 100;
+
+                    // Definir classes baseadas no lucro positivo/negativo
+                    const textClassLucro = lucroReal >= 0 ? 'text-green-600' : 'text-red-600';
+                    const bgClassLucro = lucroReal >= 0 ? 'bg-green-100' : 'bg-red-100';
+
+                    // Definir o visual do pagamento
+                    let pagtoHtml = '<span class="text-gray-400">-</span>';
+                    if (produto.formaPagamento === 'vista') {
+                        pagtoHtml = `<span class="text-green-600 text-xs font-medium"><i class="fa-solid fa-check" aria-hidden="true"></i> À Vista</span>`;
+                    } else if (produto.formaPagamento === 'prazo' && produto.dataVencimento) {
+                        const dataFmt = produto.dataVencimento.split('-').reverse().join('/');
+                        if (produto.pago) {
+                            pagtoHtml = `<span class="text-indigo-600 text-xs font-medium whitespace-nowrap"><i class="fa-solid fa-check-double" aria-hidden="true"></i> Pago (${dataFmt})</span>`;
+                        } else {
+                            const venc = new Date(produto.dataVencimento + 'T00:00:00');
+                            const diffDias = Math.floor((venc - hoje) / (1000 * 60 * 60 * 24));
+                            let statusColor = 'text-gray-600';
+                            let icon = 'fa-clock';
+                            if (diffDias < 0) { statusColor = 'text-red-600 font-bold'; icon = 'fa-circle-exclamation'; }
+                            else if (diffDias <= 3) { statusColor = 'text-orange-500 font-bold'; icon = 'fa-triangle-exclamation'; }
+                            pagtoHtml = `<span class="${statusColor} text-xs whitespace-nowrap"><i class="fa-solid ${icon}" aria-hidden="true"></i> Prazo (${dataFmt})</span>`;
+                        }
+                    }
+
+                    const isEsgotado = produto.estoque <= 0;
+
+                    const div = document.createElement('div');
+                    div.className = `bg-white p-4 rounded-xl shadow-sm border ${isEsgotado ? 'border-red-200 opacity-80' : 'border-gray-100'} flex flex-col gap-2 hover:shadow-md transition-shadow`;
+                    div.innerHTML = `
+                        <div class="flex justify-between items-start">
+                            <div class="flex flex-col">
+                                ${isEsgotado ? '<span class="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded w-max mb-1 uppercase tracking-wide shadow-sm">Esgotado</span>' : ''}
+                                <h3 class="font-bold text-gray-800 line-clamp-2">${escapeHTML(produto.nome)}</h3>
+                            </div>
+                            <div class="flex gap-2 shrink-0 ml-2 mt-0.5">
+                                <button onclick="editarProduto('${produto.id}')" class="text-blue-500 hover:text-blue-700" title="Editar">
+                                    <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                                </button>
+                                <button onclick="excluirProduto('${produto.id}')" class="text-red-500 hover:text-red-700" title="Excluir">
+                                    <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="text-sm text-gray-600 grid grid-cols-2 gap-y-1 mt-2">
+                            <p><span class="font-medium text-gray-500">Tipo:</span> ${escapeHTML(produto.tipo)}</p>
+                            <p><span class="font-medium text-gray-500">Tam:</span> ${escapeHTML(produto.tamanho)}</p>
+                            ${produto.codigoBarras ? `<p class="col-span-2"><span class="font-medium text-gray-500">Cód:</span> ${escapeHTML(produto.codigoBarras)}</p>` : ''}
+                            <p class="col-span-2"><span class="font-medium text-gray-500">Estoque (Qtd):</span> <span class="${produto.estoque <= 5 ? 'text-orange-500 font-bold' : 'text-gray-800 font-bold'}">${produto.estoque}</span></p>
+                        </div>
+
+                        ${produto.observacao ? `<div class="text-xs text-gray-500 italic mt-1"><i class="fa-solid fa-note-sticky text-gray-400" aria-hidden="true"></i> ${escapeHTML(produto.observacao)}</div>` : ''}
+                        
+                        <div class="mt-auto pt-3 border-t border-gray-100 flex flex-col gap-1">
+                            <div class="flex justify-between items-center text-sm">
+                                <span class="text-gray-500">Venda:</span>
+                                <span class="font-bold text-gray-800">${formatBRL(produto.valorVenda)}</span>
+                            </div>
+                            <div class="flex justify-between items-center text-sm">
+                                <span class="text-gray-500">Pagto:</span>
+                                ${pagtoHtml}
+                            </div>
+                            <div class="flex justify-between items-center text-sm mt-1">
+                                <span class="text-gray-500">Lucro:</span>
+                                <span class="inline-block px-2 py-0.5 rounded text-xs font-semibold ${bgClassLucro} ${textClassLucro}">
+                                    ${lucroPorcento.toFixed(1)}%
+                                </span>
+                            </div>
+                        </div>
+                    `;
+                    listaProdutosEl.appendChild(div);
+                });
+            }
+        }
+
+        window.editarProduto = function (id) {
+            const produto = produtos.find(p => p.id === id);
+            if (produto) {
+                document.getElementById('nome').value = produto.nome;
+                document.getElementById('tipo').value = produto.tipo === 'N/A' ? '' : produto.tipo;
+                document.getElementById('tamanho').value = produto.tamanho === '-' ? '' : produto.tamanho;
+                document.getElementById('estoque').value = produto.estoque || 0;
+                document.getElementById('data-compra').value = produto.dataCompra || new Date().toISOString().split('T')[0];
+                document.getElementById('forma-pagamento').value = produto.formaPagamento || 'vista';
+                document.getElementById('data-vencimento').value = produto.dataVencimento || '';
+                document.getElementById('status-pago').checked = !!produto.pago;
+                formaPagamentoSelect.dispatchEvent(new Event('change'));
+                document.getElementById('valor-compra').value = produto.valorCompra;
+                document.getElementById('valor-venda').value = produto.valorVenda;
+                document.getElementById('observacao').value = produto.observacao || '';
+                document.getElementById('codigo-barras').value = produto.codigoBarras || '';
+
+                formProduto.dataset.editandoId = id;
+                calcularLucroPrevisto();
+                toggleModal('modal-cadastro');
+            }
+        };
+
+        window.excluirProduto = function (id) {
+            if (confirm('Tem certeza que deseja excluir este produto?')) {
+                produtos = produtos.filter(p => p.id !== id);
+                mostrarToast('Produto excluído.', 'info');
+                salvarProdutos();
+                renderizarTabela();
+            }
+        };
+
+        window.marcarComoPago = function (id) {
+            if (confirm('Confirmar o pagamento desta compra? O alerta será removido.')) {
+                const index = produtos.findIndex(p => p.id === id);
+                if (index > -1) {
+                    produtos[index].pago = true;
+                    mostrarToast('Pagamento confirmado!', 'sucesso');
+                    salvarProdutos();
+                    renderizarTabela();
+                }
+            }
+        };
+
+        function atualizarDashboard() {
+            document.getElementById('total-produtos-dash').textContent = produtos.length;
+            const totalVendas = vendas.reduce((acc, v) => acc + v.total, 0);
+            document.getElementById('total-vendas-dash').textContent = formatBRL(totalVendas);
+
+            const esgotados = produtos.filter(p => p.estoque <= 0);
+            document.getElementById('total-esgotados-dash').textContent = esgotados.length;
+
+            const aPagar = produtos.filter(p => p.formaPagamento === 'prazo' && !p.pago);
+            document.getElementById('total-apagar-dash').textContent = aPagar.length;
+
+            // Gerar Alertas Dinâmicos
+            const dashAlertasEl = document.getElementById('dash-alertas');
+            if (dashAlertasEl) {
+                dashAlertasEl.innerHTML = '';
+                let temAlerta = false;
+
+                // 1. Esgotados
+                esgotados.forEach(p => {
+                    temAlerta = true;
+                    dashAlertasEl.innerHTML += `
+                        <div class="p-3 bg-red-50 border border-red-100 rounded-lg flex items-start gap-3 cursor-pointer hover:opacity-80 transition-opacity" onclick="showSection('produtos'); setFiltroProdutos('falta');">
+                            <i class="fa-solid fa-circle-exclamation text-red-500 mt-0.5" aria-hidden="true"></i>
+                            <div>
+                                <p class="text-sm font-bold text-red-700 line-clamp-1">${escapeHTML(p.nome)}</p>
+                                <p class="text-xs text-red-600">Produto esgotado!</p>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                // 2. A Pagar (Verificando Prazos)
+                const hoje = new Date();
+                hoje.setHours(0, 0, 0, 0);
+
+                aPagar.forEach(p => {
+                    temAlerta = true;
+                    let isAtrasado = false;
+                    let diasStr = '';
+
+                    if (p.dataVencimento) {
+                        const venc = new Date(p.dataVencimento + 'T00:00:00');
+                        const diffDias = Math.floor((venc - hoje) / (1000 * 60 * 60 * 24));
+                        isAtrasado = diffDias < 0;
+                        diasStr = isAtrasado ? `Atrasado há ${Math.abs(diffDias)} dias` : (diffDias === 0 ? 'Vence hoje' : `Vence em ${diffDias} dias`);
+                    } else {
+                        diasStr = 'Sem data definida';
+                    }
+
+                    dashAlertasEl.innerHTML += `
+                        <div class="p-3 ${isAtrasado ? 'bg-red-50 border-red-100 text-red-700' : 'bg-orange-50 border-orange-100 text-orange-700'} border rounded-lg flex items-start gap-3 cursor-pointer hover:opacity-80 transition-opacity" onclick="showSection('produtos'); setFiltroProdutos('pagar');">
+                            <i class="fa-solid fa-file-invoice-dollar mt-0.5 ${isAtrasado ? 'text-red-500' : 'text-orange-500'}" aria-hidden="true"></i>
+                            <div>
+                                <p class="text-sm font-bold line-clamp-1">${escapeHTML(p.nome)}</p>
+                                <p class="text-xs opacity-90">${diasStr}</p>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                // 3. Estoque Baixo
+                const estoqueBaixo = produtos.filter(p => p.estoque > 0 && p.estoque <= 5);
+                estoqueBaixo.forEach(p => {
+                    temAlerta = true;
+                    dashAlertasEl.innerHTML += `
+                        <div class="p-3 bg-yellow-50 border border-yellow-100 rounded-lg flex items-start gap-3">
+                            <i class="fa-solid fa-triangle-exclamation text-yellow-600 mt-0.5" aria-hidden="true"></i>
+                            <div>
+                                <p class="text-sm font-bold text-yellow-800 line-clamp-1">${escapeHTML(p.nome)}</p>
+                                <p class="text-xs text-yellow-700">Estoque baixo: ${p.estoque} un.</p>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                // Se estiver tudo ok
+                if (!temAlerta) {
+                    dashAlertasEl.innerHTML = `
+                        <div class="flex flex-col items-center justify-center py-6 text-gray-400">
+                            <i class="fa-solid fa-face-smile text-4xl mb-3 text-green-400" aria-hidden="true"></i>
+                            <p class="text-sm text-center">Tudo em ordem!<br>Nenhum alerta pendente.</p>
+                        </div>
+                    `;
+                }
+            }
+
+            atualizarGraficoVendas();
+        }
+
+        function atualizarGraficoVendas() {
+            const ctx = document.getElementById('graficoVendas');
+            if (!ctx) return;
+
+            // Agrupar as vendas por dia (removendo a hora da string de data)
+            const vendasPorDia = {};
+            vendas.forEach(v => {
+                const dataStr = v.data.split(' ')[0]; // pega apenas a data, ex: "09/05/2026"
+                vendasPorDia[dataStr] = (vendasPorDia[dataStr] || 0) + v.total;
+            });
+
+            // Ordenar as datas cronologicamente
+            const labels = Object.keys(vendasPorDia).sort((a, b) => {
+                const [d1, m1, y1] = a.split('/');
+                const [d2, m2, y2] = b.split('/');
+                return new Date(y1, m1 - 1, d1) - new Date(y2, m2 - 1, d2);
+            });
+            const data = labels.map(label => vendasPorDia[label]);
+
+            // Se o gráfico já existe, nós o destruímos antes de criar o atualizado
+            if (graficoVendasInstance) {
+                graficoVendasInstance.destroy();
+            }
+
+            // Criação do novo gráfico
+            graficoVendasInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Total Vendido',
+                        data: data,
+                        backgroundColor: 'rgba(79, 70, 229, 0.8)', // indigo-600 do Tailwind
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { beginAtZero: true, ticks: { callback: value => formatBRL(value) } } },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { callbacks: { label: context => 'Total: ' + formatBRL(context.raw) } }
+                    }
+                }
+            });
+        }
+
+        // ----------- LÓGICA DE VENDAS -----------
+        inputPesquisaVenda.addEventListener('input', (e) => {
+            renderizarGradeVendas(e.target.value);
+        });
+
+        window.renderizarGradeVendas = function (filtro = '') {
+            gradeVendasEl.innerHTML = '';
+
+            const termo = filtro.toLowerCase();
+            const produtosFiltrados = produtos.filter(p =>
+                p.nome.toLowerCase().includes(termo) ||
+                p.tipo.toLowerCase().includes(termo) ||
+                (p.codigoBarras && p.codigoBarras.includes(termo))
+            );
+
+            // Ordenar: 1º Esgotados (<=0), 2º Estoque Baixo (<=5), 3º Restante (Ordem Alfabética)
+            produtosFiltrados.sort((a, b) => {
+                const getPrioridade = (estoque) => {
+                    if (estoque <= 0) return 0;
+                    if (estoque <= 5) return 1;
+                    return 2;
+                };
+                const prioridadeA = getPrioridade(a.estoque);
+                const prioridadeB = getPrioridade(b.estoque);
+
+                if (prioridadeA !== prioridadeB) return prioridadeA - prioridadeB;
+                return a.nome.localeCompare(b.nome);
+            });
+
+            if (produtosFiltrados.length === 0) {
+                gradeVendasEl.innerHTML = `<p class="text-gray-500 col-span-full text-center py-4">${produtos.length === 0 ? 'Nenhum produto cadastrado para venda.' : 'Nenhum produto encontrado.'}</p>`;
+                renderizarTabelaVendas();
+                return;
+            }
+
+            produtosFiltrados.forEach(produto => {
+                const card = document.createElement('div');
+                const isEsgotado = produto.estoque <= 0;
+                const isAcabando = produto.estoque > 0 && produto.estoque <= 10;
+
+                let cardClasses = 'p-4 rounded-xl border shadow-sm transition-all flex flex-col justify-between text-center ';
+                if (isEsgotado) {
+                    cardClasses += 'bg-gray-100 border-gray-200 opacity-60';
+                } else if (isAcabando) {
+                    cardClasses += 'bg-red-50 border-red-300';
+                } else {
+                    cardClasses += 'bg-white border-gray-100';
+                }
+                card.className = cardClasses;
+
+                let estoqueColor = isEsgotado ? 'text-gray-500' : (isAcabando ? 'text-red-600 font-bold' : 'text-gray-600');
+
+                let htmlContent = `
+                    <div class="mb-2">
+                        <h4 class="font-bold text-gray-800 text-sm mb-1 line-clamp-2">${escapeHTML(produto.nome)}</h4>
+                        <p class="text-xs text-gray-500">${escapeHTML(produto.tamanho)}</p>
+                    </div>
+                    <div class="mb-3">
+                        <p class="text-lg font-black ${isEsgotado ? 'text-gray-500' : 'text-indigo-600'} mb-1">${formatBRL(produto.valorVenda)}</p>
+                        <p class="text-xs ${estoqueColor}">Estoque: ${produto.estoque}</p>
+                    </div>
+                `;
+
+                if (!isEsgotado) {
+                    htmlContent += `
+                        <div class="mt-auto flex flex-col gap-2">
+                            <div class="flex items-center justify-between border border-gray-300 rounded-lg overflow-hidden bg-white">
+                                <button type="button" class="w-8 h-8 flex items-center justify-center bg-gray-100 hover:bg-gray-200 text-gray-700 transition-colors" onclick="alterarQtdVenda('${produto.id}', -1)">
+                                    <i class="fa-solid fa-minus text-xs" aria-hidden="true"></i>
+                                </button>
+                                <input type="number" id="qtd-venda-${produto.id}" value="1" min="1" max="${produto.estoque}" class="w-full text-center text-sm font-bold outline-none p-0 border-none bg-transparent" readonly>
+                                <button type="button" class="w-8 h-8 flex items-center justify-center bg-gray-100 hover:bg-gray-200 text-gray-700 transition-colors" onclick="alterarQtdVenda('${produto.id}', 1)">
+                                    <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                            <button type="button" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-1.5 rounded-lg text-sm font-bold transition-colors flex items-center justify-center gap-2 shadow-sm" onclick="registrarVendaRapida('${produto.id}')">
+                                Vender
+                            </button>
+                        </div>
+                    `;
+                } else {
+                    htmlContent += `
+                        <div class="mt-auto py-1.5 text-sm font-bold text-gray-500 bg-gray-200 rounded-lg">
+                            Esgotado
+                        </div>
+                     `;
+                }
+
+                card.innerHTML = htmlContent;
+                gradeVendasEl.appendChild(card);
+            });
+            renderizarTabelaVendas();
+        };
+
+        window.alterarQtdVenda = function (produtoId, delta) {
+            const input = document.getElementById(`qtd-venda-${produtoId}`);
+            if (!input) return;
+            const produto = produtos.find(p => p.id === produtoId);
+            if (!produto) return;
+
+            let novaQtd = parseInt(input.value, 10) + delta;
+            if (novaQtd < 1) novaQtd = 1;
+            if (novaQtd > produto.estoque) novaQtd = produto.estoque;
+
+            input.value = novaQtd;
+        };
+
+        window.registrarVendaRapida = function (produtoId) {
+            const produtoIndex = produtos.findIndex(p => p.id === produtoId);
+            if (produtoIndex > -1) {
+                const produto = produtos[produtoIndex];
+
+                const inputQtd = document.getElementById(`qtd-venda-${produtoId}`);
+                const qtd = inputQtd ? parseInt(inputQtd.value, 10) : 1;
+
+                if (produto.estoque <= 0 || qtd <= 0 || qtd > produto.estoque) return;
+                if (qtd > produto.estoque) return mostrarToast('Quantidade excede o estoque!', 'erro');
+
+                const clienteNome = inputClienteVenda.value.trim();
+                const isFiado = checkboxFiadoVenda.checked;
+
+                if (isFiado && !clienteNome) {
+                    return mostrarToast('Informe o nome do cliente para venda fiada!', 'erro');
+                }
+
+                // Desconta a quantidade do estoque
+                produtos[produtoIndex].estoque -= qtd;
+
+                const hojeStr = new Date().toLocaleDateString('pt-BR');
+                const horaStr = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+                // Verifica se já existe venda desse produto hoje
+                let vendaExistente = vendas.find(v => v.produtoId === produto.id && v.data.startsWith(hojeStr) && v.cliente === clienteNome && v.fiado === isFiado);
+
+                if (vendaExistente) {
+                    vendaExistente.qtd += qtd;
+                    vendaExistente.total = vendaExistente.qtd * produto.valorVenda;
+                    vendaExistente.data = hojeStr + ' ' + horaStr; // atualiza para a hora da última venda
+                } else {
+                    const novaVenda = {
+                        id: Date.now().toString(),
+                        produtoId: produto.id,
+                        produtoNome: produto.nome,
+                        qtd: qtd,
+                        total: qtd * produto.valorVenda,
+                        data: hojeStr + ' ' + horaStr,
+                        cliente: clienteNome,
+                        fiado: isFiado,
+                        pago: !isFiado
+                    };
+                    vendas.push(novaVenda);
+                }
+
+                localStorage.setItem('pwa_vendas', JSON.stringify(vendas));
+                salvarProdutos(); // Salva e já atualiza o dashboard
+                renderizarGradeVendas(inputPesquisaVenda.value); // Atualiza as cores mantendo a pesquisa atual
+                renderizarTabela(); // Mantém a aba de gerenciar produtos sincronizada
+
+                inputClienteVenda.value = ''; // Limpa o cliente após a venda
+                checkboxFiadoVenda.checked = false; // Desmarca o fiado
+
+                mostrarToast(`Venda de ${qtd}x ${escapeHTML(produto.nome)} registrada!`);
+            }
+        };
+
+        window.setFiltroVendas = function (tipo) {
+            filtroAtualVendas = tipo;
+            const btnAtivo = "px-4 py-1.5 rounded-full text-sm font-medium bg-indigo-100 text-indigo-700 transition-colors border border-indigo-200";
+            const btnInativo = "px-4 py-1.5 rounded-full text-sm font-medium bg-white text-gray-600 hover:bg-gray-50 border border-gray-200 transition-colors whitespace-nowrap";
+
+            document.getElementById('btn-filtro-vendas-todas').className = tipo === 'todas' ? btnAtivo : btnInativo;
+            document.getElementById('btn-filtro-vendas-receber').className = tipo === 'receber' ? btnAtivo : btnInativo;
+
+            renderizarTabelaVendas();
+        };
+
+        function renderizarTabelaVendas() {
+            listaVendasEl.innerHTML = '';
+            let vendasFiltradas = vendas;
+            if (filtroAtualVendas === 'receber') {
+                vendasFiltradas = vendas.filter(v => v.fiado && !v.pago);
+            }
+
+            if (vendasFiltradas.length === 0) {
+                emptyVendasEl.classList.remove('hidden');
+                listaVendasEl.parentElement.classList.add('hidden');
+                if (vendas.length > 0) emptyVendasEl.querySelector('p').textContent = 'Nenhuma venda encontrada para o filtro atual.';
+                else emptyVendasEl.querySelector('p').textContent = 'Nenhuma venda registrada ainda.';
+            } else {
+                emptyVendasEl.classList.add('hidden');
+                listaVendasEl.parentElement.classList.remove('hidden');
+
+                // Mostra as vendas mais recentes primeiro
+                [...vendasFiltradas].reverse().forEach(venda => {
+                    const clienteHtml = venda.cliente ? `<br><span class="text-xs font-bold text-indigo-600 mt-1 inline-block"><i class="fa-solid fa-user" aria-hidden="true"></i> ${escapeHTML(venda.cliente)}</span>` : '';
+                    const statusHtml = venda.fiado && !venda.pago ? `<span class="bg-orange-100 text-orange-700 text-[10px] px-2 py-0.5 rounded font-bold uppercase tracking-wide">A Receber</span>` : (venda.fiado && venda.pago ? `<span class="bg-green-100 text-green-700 text-[10px] px-2 py-0.5 rounded font-bold uppercase tracking-wide">Recebido</span>` : `<span class="bg-gray-100 text-gray-600 text-[10px] px-2 py-0.5 rounded font-bold uppercase tracking-wide">Pago</span>`);
+                    const btnBaixa = (venda.fiado && !venda.pago) ? `<button type="button" onclick="receberFiado('${venda.id}')" class="text-green-500 hover:text-green-700 transition-colors mr-2" title="Dar Baixa (Receber)"><i class="fa-solid fa-check-circle" aria-hidden="true"></i></button>` : '';
+
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-gray-50 transition-colors';
+                    tr.innerHTML = `
+                        <td class="p-4 text-sm text-gray-500 whitespace-nowrap">${venda.data}${clienteHtml}</td>
+                        <td class="p-4 font-medium text-gray-800">${escapeHTML(venda.produtoNome)}<br><div class="mt-1">${statusHtml}</div></td>
+                        <td class="p-4 text-center text-gray-600">${venda.qtd}</td>
+                        <td class="p-4 text-right font-medium text-green-600">${formatBRL(venda.total)}</td>
+                        <td class="p-4 text-center">
+                            ${btnBaixa}
+                            <button type="button" onclick="imprimirRecibo('${venda.id}')" class="text-gray-400 hover:text-indigo-600 transition-colors" title="Imprimir Recibo">
+                                <i class="fa-solid fa-print" aria-hidden="true"></i>
+                            </button>
+                        </td>
+                    `;
+                    listaVendasEl.appendChild(tr);
+                });
+            }
+        }
+
+        window.receberFiado = function (id) {
+            if (confirm('Confirmar o recebimento desta venda?')) {
+                const index = vendas.findIndex(v => v.id === id);
+                if (index > -1) {
+                    vendas[index].pago = true;
+                    mostrarToast('Pagamento recebido com sucesso!', 'sucesso');
+                    localStorage.setItem('pwa_vendas', JSON.stringify(vendas));
+                    renderizarTabelaVendas();
+                }
+            }
+        };
+
+        // ----------- EXPORTAÇÃO (EXCEL/CSV) -----------
+        window.exportarVendasCSV = function () {
+            if (vendas.length === 0) {
+                mostrarToast('Não há vendas registradas para exportar.', 'erro');
+                return;
+            }
+
+            // \uFEFF é o BOM (Byte Order Mark), necessário para o Excel entender caracteres com acento (UTF-8)
+            let csvContent = "\uFEFFData;Produto;Quantidade;Total (R$)\n";
+
+            vendas.forEach(venda => {
+                // Escapar aspas duplas no nome do produto caso o usuário tenha digitado
+                const nomeProduto = `"${venda.produtoNome.replace(/"/g, '""')}"`;
+                // Formatar o valor total: troca ponto por vírgula para o Excel Brasileiro entender a casa decimal
+                const total = venda.total.toFixed(2).replace('.', ',');
+
+                // Usa ponto e vírgula (;) pois é o separador padrão de colunas do Excel no Brasil
+                csvContent += `${venda.data};${nomeProduto};${venda.qtd};"${total}"\n`;
+            });
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = `relatorio_vendas_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        };
+
+        window.limparHistoricoVendas = function () {
+            if (vendas.length === 0) {
+                mostrarToast('Não há vendas no histórico para limpar.', 'erro');
+                return;
+            }
+
+            if (confirm('Tem certeza que deseja apagar todo o histórico de vendas?\n\nEsta ação não pode ser desfeita e os totais do Dashboard serão zerados.')) {
+                vendas = [];
+                mostrarToast('Histórico de vendas apagado.', 'info');
+                localStorage.setItem('pwa_vendas', JSON.stringify(vendas));
+                renderizarTabelaVendas();
+                atualizarDashboard();
+            }
+        };
+
+        // ----------- IMPRESSÃO DE RECIBO -----------
+        window.imprimirRecibo = function (vendaId) {
+            const venda = vendas.find(v => v.id === vendaId);
+            if (!venda) return;
+
+            const janelaImpressao = window.open('', '_blank', 'width=320,height=600');
+            if (!janelaImpressao) {
+                mostrarToast('O bloqueador de pop-ups impediu a abertura do recibo.', 'erro');
+                return;
+            }
+
+            const html = `
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Recibo - ${venda.id}</title>
+    <style>
+        @page { margin: 0; }
+        body { 
+            font-family: 'Courier New', Courier, monospace; 
+            width: 300px; /* Largura padrão de impressora térmica 80mm */
+            margin: 0 auto; 
+            padding: 15px; 
+            color: #000; 
+            font-size: 14px;
+        }
+        .text-center { text-align: center; }
+        .text-right { text-align: right; }
+        .text-sm { font-size: 12px; }
+        .text-lg { font-size: 18px; }
+        .font-bold { font-weight: bold; }
+        .mb-1 { margin-bottom: 5px; }
+        .mb-2 { margin-bottom: 10px; }
+        .mt-2 { margin-top: 10px; }
+        .line { border-bottom: 1px dashed #000; margin: 10px 0; }
+        .flex-between { display: flex; justify-content: space-between; }
+    </style>
+</head>
+<body>
+    <div class="text-center font-bold text-lg mb-1">MEU COMÉRCIO</div>
+    <div class="text-center text-sm mb-2">Recibo Não Fiscal</div>
+    <div class="line"></div>
+    <div class="text-sm">Data: ${venda.data}</div>
+    <div class="text-sm mb-2">Op.: ${venda.id}</div>
+    ${venda.cliente ? `<div class="text-sm mb-2 font-bold">Cliente: ${escapeHTML(venda.cliente)}</div>` : ''}
+    <div class="line"></div>
+    <div class="flex-between font-bold text-sm mb-1">
+        <span>Qtd x Produto</span>
+        <span>Total</span>
+    </div>
+    <div class="flex-between mb-1">
+        <span style="flex: 1; padding-right: 5px;">${venda.qtd}x ${escapeHTML(venda.produtoNome)}</span>
+        <span>${formatBRL(venda.total)}</span>
+    </div>
+    <div class="line"></div>
+    <div class="flex-between font-bold text-lg mt-2">
+        <span>TOTAL:</span>
+        <span>${formatBRL(venda.total)}</span>
+    </div>
+    <div class="line"></div>
+    <div class="text-center text-sm mt-2 mb-2">Obrigado pela preferência!</div>
+    <script>window.onload = function() { window.print(); setTimeout(function(){ window.close(); }, 500); }<\/script>
+</body>
+</html>`;
+            janelaImpressao.document.open();
+            janelaImpressao.document.write(html);
+            janelaImpressao.document.close();
+        };
+
+        // ----------- BACKUP E RESTAURAÇÃO -----------
+        window.fazerBackup = function () {
+            const dados = {
+                produtos: produtos,
+                vendas: vendas
+            };
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(dados));
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href", dataStr);
+            downloadAnchorNode.setAttribute("download", "backup_comercio_" + new Date().toLocaleDateString('pt-BR').replace(/\//g, '-') + ".json");
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+            mostrarToast('Backup salvo com sucesso!', 'sucesso');
+        };
+
+        window.restaurarBackup = function () {
+            document.getElementById('file-restore').click();
+        };
+
+        document.getElementById('file-restore').addEventListener('change', function (event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    const dados = JSON.parse(e.target.result);
+                    if (dados.produtos && Array.isArray(dados.produtos) && dados.vendas && Array.isArray(dados.vendas)) {
+                        produtos = dados.produtos;
+                        vendas = dados.vendas;
+                        salvarProdutos(); // Salva produtos no localStorage e atualiza dash
+                        localStorage.setItem('pwa_vendas', JSON.stringify(vendas)); // Salva vendas no localStorage
+                        renderizarTabela(); // Atualiza grade de produtos
+                        if (typeof renderizarGradeVendas === 'function') renderizarGradeVendas(); // Atualiza tela de PDV
+                        if (typeof renderizarTabelaVendas === 'function') renderizarTabelaVendas(); // Atualiza tabela histórico PDV
+                        mostrarToast('Backup restaurado com sucesso!', 'sucesso');
+                    } else {
+                        mostrarToast('Arquivo de backup inválido ou corrompido!', 'erro');
+                    }
+                } catch (err) {
+                    mostrarToast('Erro ao ler o arquivo. Verifique o formato.', 'erro');
+                }
+                // Reseta o input file para permitir selecionar o mesmo arquivo novamente
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        });
+
+        // ----------- LEITOR DE CÓDIGO DE BARRAS -----------
+        let html5QrcodeScanner = null;
+
+        window.iniciarScanner = function () {
+            document.getElementById('modal-scanner').classList.remove('hidden');
+            if (!html5QrcodeScanner) {
+                html5QrcodeScanner = new Html5QrcodeScanner(
+                    "reader",
+                    { fps: 10, qrbox: { width: 250, height: 150 } },
+                    false);
+            }
+            html5QrcodeScanner.render(onScanSuccess, onScanFailure);
+        };
+
+        window.fecharScanner = function () {
+            document.getElementById('modal-scanner').classList.add('hidden');
+            if (html5QrcodeScanner) {
+                html5QrcodeScanner.clear().catch(error => console.error("Falha ao fechar o scanner. ", error));
+            }
+        };
+
+        // Função para tocar um "Bip" usando a Web Audio API
+        function tocarBip() {
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                const audioCtx = new AudioContext();
+                const oscillator = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+
+                oscillator.type = 'sine'; // Tipo de onda sonora
+                oscillator.frequency.setValueAtTime(880, audioCtx.currentTime); // 880Hz (Agudo)
+                gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime); // Volume baixo/suave
+
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+
+                oscillator.start();
+                setTimeout(() => { oscillator.stop(); audioCtx.close(); }, 150); // Duração de 150ms
+            } catch (e) {
+                console.log('Web Audio API não suportada neste navegador.', e);
+            }
+        }
+
+        function onScanSuccess(decodedText, decodedResult) {
+            tocarBip();
+            fecharScanner();
+            const produto = produtos.find(p => p.codigoBarras === decodedText);
+            if (produto) {
+                mostrarToast(`Produto encontrado: ${produto.nome}`, 'sucesso');
+                document.getElementById('pesquisa-venda').value = decodedText;
+                renderizarGradeVendas(decodedText);
+            } else {
+                mostrarToast(`Produto não cadastrado (Cód: ${decodedText})`, 'erro');
+            }
+        }
+
+        function onScanFailure(error) {
+            // Ignora falhas contínuas de leitura enquanto ajusta a câmera
+        }
+
+        // Inicializa a view
+        renderizarTabela();
+        atualizarDashboard();
+
+        // Simulação básica de service worker para requisitos PWA (Para funcionar offline num server real)
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(registration => {
+                        console.log('ServiceWorker registrado com sucesso:', registration.scope);
+                    })
+                    .catch(error => {
+                        console.log('Falha ao registrar o ServiceWorker:', error);
+                    });
+            });
+        }
+    </script>
+</body>
+
+</html>
